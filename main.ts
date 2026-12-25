@@ -1,4 +1,5 @@
-// Lowwater Ledger entry point (Node 22).
+// Lowwater Ledger entry point (Node 22) — push build: 6,400 m world,
+// 24 villages, 84 causeways, weather/wind, villagers, and tide market.
 // Copies game/ and screenshots/ into the output directory and writes
 // dossier.json built by the vendored make.fun kit. Deterministic: the same
 // entry tree always produces byte-identical output.

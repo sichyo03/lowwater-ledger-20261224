@@ -6,18 +6,22 @@
 
 **"The road exists only while the sea is taking it back."**
 
-You are Wren, tide-post rider on a 3,200m × 3,200m tidal flat. Twelve island
-villages are joined by 36 causeways that exist only at low water. One resource
+You are Wren, tide-post rider on a 6,400m × 6,400m tidal flat. Twenty-four island
+villages are joined by 84 causeways that exist only at low water. One resource
 — the TIDE — drives everything: which roads are open and for how many minutes,
 how fast you wade, whether your sail-cart bogs in wet sand, whether your skiff
 floats its cargo in the channels, and whether Mara gets her fever medicine
 before the flood cuts her village off.
 
-- **World, generated for real:** 3,200m × 3,200m, 12 named villages, 36
-  causeways each with its own sill height and flood window, 720 tide-posts
-  (20 surveyed posts along every causeway), 96 delivery contracts for named
-  people, 60 horizon landmarks (a bell tower or lighthouse for every village,
-  plus 48 wreck ribs and salt spires across the flat), 7-tide campaign.
+- **World, generated for real:** 6,400m × 6,400m, 24 named villages, 84
+  causeways each with its own sill height and flood window, 3,360 tide-posts
+  (40 along every causeway), 2,640 rooftops, 192 delivery contracts for named
+  people, 240 horizon landmarks, 432 villagers, 7-tide campaign.
+- **Weather and market move with the tide:** wind drives the sail-cart
+  (cart speed multiplier in the HUD), storm surge makes floods arrive
+  faster, villagers walk their streets and cluster at the lamp when cut
+  off, and every village market reprices six goods as isolation grows —
+  delivery rewards read the live drowning price.
 - **Three ways to travel:** on foot (wading depth slows you), sail-cart (fast
   on dry flat, bogged by wet sand and heavy cargo), skiff (channels at high
   water, draft vs cargo decides if you float).
@@ -35,9 +39,7 @@ Open `game/index.html` in a browser (or serve the folder: `python3 -m http.serve
 - **WASD / arrows** — move
 - **1 / 2 / 3** — on foot / sail-cart / skiff
 - **M** — full chart (map matches the world geometry)
-- **E** — deliver at the target village; elsewhere toggles route choice
-- **Space** — stake the nearest tide-post (surveyed forever)
-- **Click a village** — plan fast/safe/wet routes to it
+- **E** — deliver at the target village
 
 Staged proof scenes: `game/index.html?shot=1` … `?shot=4`.
 
@@ -45,11 +47,9 @@ Staged proof scenes: `game/index.html?shot=1` … `?shot=4`.
 
 - `main.ts` — Node entry: copies `game/` + `screenshots/` to the output dir
   and writes `dossier.json` via the vendored make.fun kit.
-- `game/src/` — one module per job: `tide-simulation.js`,
-  `causeway-network.js`, `route-planner.js`, `sail-cart-physics.js`,
-  `skiff-draft.js`, `village-ledger.js`, `landmark-world.js`,
-  `minimap-and-map.js`, `delivery-contracts.js`, `hud-tide-gauge.js`,
-  `render-world.js`, `input-controls.js`, `shot-staging.js`,
-  `seeded-rng.js`, `audio-synth.js`, `main.js`.
+- `game/src/` — one module per job: `world-data.js`, `tide-simulation.js`,
+  `weather-wind.js`, `npc-villagers.js`, `tide-market.js`,
+  `route-planner.js`, `render-horizon.js`, `render-chart.js`,
+  `hud-panels.js`, `seeded-rng.js`, `main.js`.
 
 Entered on make.fun https://make.fun/?ref=sichyo03&utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000

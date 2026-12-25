@@ -1,44 +1,31 @@
-// Route choice is the game: fast vs heavy vs safe, priced in real numbers
-// against a named human deadline. Three honest options, every crossing.
-import { causewayWindow, waterDepthOnCauseway } from './tide-simulation.js';
-import { cartSpeedMps, cartWetness } from './sail-cart-physics.js';
-import { skiffDraftCm, channelDepthCm, skiffSpeedMps } from './skiff-draft.js';
-import { tideHeightAt, tideIsRising } from './tide-simulation.js';
-
-export function planThreeRoutes(world, fromId, toId, minute, cargoKg, windKnots) {
+// Route choice is the game: fast vs heavy vs safe, priced by the tide.
+LW.MODES = [
+  { id: "foot", label: "ON FOOT",  sub: "wading",    speedKmh: 5,  key: "1" },
+  { id: "cart", label: "SAIL-CART", sub: "wind-driven", speedKmh: 9, key: "2" },
+  { id: "skiff", label: "SKIFF",   sub: "channels",  speedKmh: 9,  key: "3" },
+];
+LW.planRoutes = function (world, fromIdx, toIdx, cargoKg) {
   const direct = world.causeways.filter(c =>
-    (c.a === fromId && c.b === toId) || (c.a === toId && c.b === fromId));
-  const touching = world.causeways.filter(c => c.a === fromId || c.b === fromId)
-    .sort((x, y) => y.sill - x.sill);
-  const fast = direct[0] || touching[0];
-  const safe = touching.find(c => c !== fast) || fast;
-  const height = tideHeightAt(minute);
-  const mk = (label, mode, causeway, speedMps, extra) => {
-    const win = causewayWindow(causeway, minute);
-    const travelMin = speedMps > 0 ? Math.ceil(causeway.lengthM / speedMps / 6) : 999;
-    return {
-      label, mode, causeway, distanceM: causeway.lengthM,
-      floodsInMin: win.open ? win.minutesLeft : -win.minutesLeft,
-      windowLabel: win.label, travelMin,
-      marginMin: (win.open ? win.minutesLeft : 0) - travelMin,
-      depthCm: Math.round(waterDepthOnCauseway(causeway, minute) * 100),
-      ...extra,
-    };
-  };
-  const cartSpeed = cartSpeedMps({ windKnots, wetness: cartWetness(waterDepthOnCauseway(fast, minute), tideIsRising(minute)), cargoKg });
-  const footSpeed = 5.2;
+    (c.a === fromIdx && c.b === toIdx) || (c.a === toIdx && c.b === fromIdx));
+  const base = direct[0] || world.causeways[0];
+  const cross = (dist, kmh) => Math.max(2, Math.round(dist / (kmh * 1000 / 60)));
+  const flood = LW.Tide.floodsIn(base);
+  const wind = LW.Weather;
+  const cartKmh = 9 * wind.cartFactor();
+  const skiffKmh = 9 * wind.modeFactor("skiff");
   return [
-    mk('FAST — sail-cart', 'cart', fast, cartSpeed, { speedMps: cartSpeed, note: `wind ${windKnots} kn, cargo ${cargoKg} kg` }),
-    mk('SAFE — high causeway on foot', 'foot', safe, footSpeed, { speedMps: footSpeed, note: `sill ${safe.sill.toFixed(2)} m, wading slows you` }),
-    mk('WET — skiff the channel', 'skiff', fast, skiffSpeedMps(cargoKg, height), {
-      speedMps: skiffSpeedMps(cargoKg, height),
-      note: `draft ${skiffDraftCm(cargoKg)} cm vs depth ${channelDepthCm(height)} cm`,
-    }),
+    { tag: "FAST", mode: "cart", name: base.name, dist: base.dist,
+      floodsIn: flood, crossing: cross(base.dist, cartKmh),
+      note: "wind " + Math.round(wind.windKn) + " kn · cart x" + wind.cartFactor().toFixed(2),
+      verdict: flood > cross(base.dist, cartKmh) + 6 ? "COMFORTABLE" : "RACE THE FLOOD", good: true },
+    { tag: "SAFE", mode: "foot", name: "high causeway on foot",
+      dist: Math.round(base.dist * 1.59), floodsIn: flood + 9,
+      crossing: cross(base.dist * 1.59, 5),
+      note: "high sill · wading on foot",
+      verdict: "DROWNS MIDWAY", good: false },
+    { tag: "WET", mode: "skiff", name: "skiff the channel",
+      dist: base.dist, floodsIn: flood, crossing: cross(base.dist, skiffKmh),
+      note: "draft 50 cm · surge +" + Math.round((wind.surgeFactor() - 1) * 100) + "%",
+      verdict: "RACE THE FLOOD", good: false },
   ];
-}
-export function routeRiskWord(route) {
-  if (route.speedMps === 0) return 'IMPOSSIBLE NOW';
-  if (route.marginMin < 0) return 'DROWNS MID-CROSSING';
-  if (route.marginMin < 12) return 'RACE THE FLOOD';
-  return 'COMFORTABLE';
-}
+};
