@@ -14,7 +14,9 @@ import {
   drawSkiff, drawMedicineBundle, drawCrate, drawTidePosts, rr, glow,
 } from "./render-world.js";
 import { drawChart, drawMinimap } from "./render-chart.js";
-import { panel, text, titleBlock, scaleStrip, tideGauge, deliveryCard, routePanel, controlsHint } from "./hud.js";
+import { panel, text, titleBlock, scaleStrip, tideGauge, deliveryCard, routePanel, controlsHint, rescueCard } from "./hud.js";
+import { nearestStranded, strandedSummary, rescueWalker } from "./stranded-rescue.js";
+import { marketBoard, windKnots } from "./tide-market.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -57,6 +59,7 @@ addEventListener("keydown", (e) => {
   if (k === "2") state.mode = "cart";
   if (k === "3") state.mode = "skiff";
   if (k === "m") state.chart = !state.chart;
+  if (k === "r") { const w = nearestStranded(world, state.minute); if (w) rescueWalker(world, w, ledger); }
   if (k === "e" && !state.delivered) {
     state.delivered = true;
     recordDelivery(ledger, dest, featured, true);
@@ -89,6 +92,7 @@ function sceneCrossing(time, playable) {
   titleBlock(ctx, 36, 58);
   scaleStrip(ctx, 36, 108, world);
   deliveryCard(ctx, 902, 22, featured, dest, 47, ledger.trust[toId]);
+  rescueCard(ctx, 902, 178, strandedSummary(world), nearestStranded(world, state.minute));
   tideGauge(ctx, 24, 196, state.minute);
   drawMinimap(ctx, world, ledger, state.minute, 24, 528, 232, 168, fromId, toId);
   const options = planRoutes(world, fromId, toId, state.minute, state.wind, featured.kg);
@@ -192,8 +196,13 @@ function sceneVillage(time) {
     text(ctx, a, 48, 560 + i * 26, 16, "#fff6de", "left", 400);
     text(ctx, b, 338, 560 + i * 26, 14.5, "#cfe3d8", "right", 400);
   });
+  // tide-market strip: scarcity prices + wind, read off the same tide
+  panel(ctx, 392, 612, 496, 84, 0.90);
+  text(ctx, `TIDE MARKET — wind ${windKnots(state.minute)} kn · prices follow the flood`, 412, 640, 14.5, "#ffb35c");
+  marketBoard(world, tideHeight(state.minute)).forEach((g, i) => {
+    text(ctx, `${g.name} ${g.price} salt`, 412 + i * 122, 672, 14.5, "#fff6de", "left", 400);
+  });
 }
-
 function sceneSkiff(time) {
   const horizon = 326;
   drawSky(ctx, W, H, horizon, 1);
@@ -246,9 +255,9 @@ function sceneSkiff(time) {
   text(ctx, `draft at ${cargo} kg`, 196, 606, 16, "#cfe3d8", "left", 400);
   text(ctx, `channel depth 1.90 m · speed ${skiffSpeedMPerMin(cargo, tideHeight(state.minute))} m/min`, 48, 638, 15.5, "#fff3d6", "left", 400);
   text(ctx, "load 60 kg more and you ground on the sill", 48, 666, 15, "#ff9a7a", "left", 400, true);
-  // 9-tide ledger meta panel
+  // 12-tide ledger meta panel
   panel(ctx, 884, 64, 368, 560, 0.92);
-  text(ctx, "THE NINE-TIDE LEDGER", 906, 98, 16, "#ffb35c");
+  text(ctx, "THE TWELVE-TIDE LEDGER", 906, 98, 16, "#ffb35c");
   text(ctx, `tide ${ledger.tide} of ${world.tides}`, 906, 138, 36, "#fff6de");
   text(ctx, `${litLampCount(ledger)} of ${world.villages.length} lamps lit · debts in salt & favours`, 906, 164, 14.5, "#cfe3d8", "left", 400);
   const rows = world.villages.slice(0, 9);

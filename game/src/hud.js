@@ -103,3 +103,9 @@ export function controlsHint(ctx, x, y) {
   panel(ctx, x, y, 470, 40, 0.72);
   text(ctx, "WASD move · 1 foot  2 sail-cart  3 skiff · M chart · E deliver", x + 16, y + 27, 15, "#fff3d6", "left", 400);
 }
+
+export function rescueCard(ctx, x, y, summary, nearest) {
+  panel(ctx, x, y, 342, 64, 0.88);
+  text(ctx, "LANTERNS ON THE POSTS — stranded walkers", x + 16, y + 24, 13.5, "#ffb35c");
+  text(ctx, `${summary.waiting} waiting · nearest lantern ${nearest.lanternMin} min · R rescue`, x + 16, y + 48, 14.5, "#fff6de", "left", 400);
+}
