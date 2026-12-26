@@ -6,50 +6,80 @@
 
 **"The road exists only while the sea is taking it back."**
 
-You are Wren, tide-post rider on a 6,400m × 6,400m tidal flat. Twenty-four island
-villages are joined by 84 causeways that exist only at low water. One resource
-— the TIDE — drives everything: which roads are open and for how many minutes,
-how fast you wade, whether your sail-cart bogs in wet sand, whether your skiff
-floats its cargo in the channels, and whether Mara gets her fever medicine
-before the flood cuts her village off.
+You are Wren, the tide-post rider. Thirty-six island villages sit on mounds
+above a vast tidal flat, joined by salt causeways that exist only between
+tides. Every delivery — fever medicine, insulin, a birth letter, lamp oil —
+is a race against rising water, and every village you fail remembers: its
+trust falls, its lamp goes dark on the chart next tide, and the debt is
+written into a ledger that runs for nine tides.
 
-- **World, generated for real:** 6,400m × 6,400m, 24 named villages, 84
-  causeways each with its own sill height and flood window, 3,360 tide-posts
-  (40 along every causeway), 2,640 rooftops, 192 delivery contracts for named
-  people, 240 horizon landmarks, 432 villagers, 7-tide campaign.
-- **Weather and market move with the tide:** wind drives the sail-cart
-  (cart speed multiplier in the HUD), storm surge makes floods arrive
-  faster, villagers walk their streets and cluster at the lamp when cut
-  off, and every village market reprices six goods as isolation grows —
-  delivery rewards read the live drowning price.
-- **Three ways to travel:** on foot (wading depth slows you), sail-cart (fast
-  on dry flat, bogged by wet sand and heavy cargo), skiff (channels at high
-  water, draft vs cargo decides if you float).
-- **Route choice with numbers:** every crossing offers fast vs safe vs wet,
-  priced in metres, minutes-to-flood, crossing time and draft-vs-depth.
-- **Consequences persist:** a missed village loses trust, owes a debt, and its
-  lamp goes dark on the chart next tide. Staked tide-posts stay surveyed.
-  Damaged trust stays damaged until you make it right. After 7 tides the
-  ledger is balanced — or the sea keeps the roads.
+## One linked resource: the tide
 
-## How to play
+There is no separate stamina bar, fuel gauge, or timer. The tide is all of
+them at once:
 
-Open `game/index.html` in a browser (or serve the folder: `python3 -m http.server`).
+- Each of the 144 causeways has its own sill height, so each drowns at a
+  different minute. The chart badges your routes and a sample of the rest
+  with their flood countdowns.
+- Wading speed, sail-cart speed (wind on firm sand, bogged in floodwater),
+  and skiff draft versus cargo weight all read the same water level.
+- The route planner prices three ways across in metres and minutes against
+  the flood, with plain verdicts: *SAFE — go now*, *TIGHT — no stops*,
+  *TOO LATE — take the skiff*.
+- Delivery windows, village trust, and which lamps are lit tonight all
+  follow from where the water was when you crossed.
 
-- **WASD / arrows** — move
-- **1 / 2 / 3** — on foot / sail-cart / skiff
-- **M** — full chart (map matches the world geometry)
-- **E** — deliver at the target village
+## The world, in numbers the code actually generates
 
-Staged proof scenes: `game/index.html?shot=1` … `?shot=4`.
+- 6,400 m × 6,400 m of tidal flat, seeded and organic — no grid anywhere
+- 36 named villages, 144 curved causeways, 5,760 painted tide-posts
+- 288 delivery contracts, 360 landmarks (wreck ribs, salt spires, drowned
+  chapels, bell buoys), 648 named villagers
+- 9 tides of persistent trust, lamps, and debts in the ledger
+
+Every headline number in the HUD is the length of an array the generator
+built. The chart geometry matches the simulated world positions exactly.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD / arrow keys | Move |
+| 1 / 2 / 3 | On foot / sail-cart / skiff |
+| M | Full nautical chart |
+| E | Deliver |
+
+The tide rises in real time while you play. Roads flood, the foam edge
+advances across the flats, and the route verdicts change under you.
 
 ## Layout
 
-- `main.ts` — Node entry: copies `game/` + `screenshots/` to the output dir
-  and writes `dossier.json` via the vendored make.fun kit.
-- `game/src/` — one module per job: `world-data.js`, `tide-simulation.js`,
-  `weather-wind.js`, `npc-villagers.js`, `tide-market.js`,
-  `route-planner.js`, `render-horizon.js`, `render-chart.js`,
-  `hud-panels.js`, `seeded-rng.js`, `main.js`.
+- `game/index.html` — canvas shell, no network, no external assets
+- `game/src/world-generation.js` — seeded villages, causeways, posts,
+  contracts, landmarks, villagers
+- `game/src/tide-simulation.js` — the one linked resource
+- `game/src/causeway-network.js`, `route-planner.js` — flood countdowns and
+  three priced ways across
+- `game/src/sail-cart.js`, `skiff-draft.js` — vehicle physics against water
+- `game/src/village-ledger.js` — trust, lamps, debts across nine tides
+- `game/src/render-world.js`, `render-chart.js`, `hud.js` — painterly
+  canvas rendering: layered sky, hazed landmarks, wet-sand sheen, foam,
+  a hand-inked parchment chart
+- `game/src/main.js` — loop, input, and the four staged proof scenes
+  (`?shot=1..4`)
+- `screenshots/` — cover mid-crossing, full chart, village delivery,
+  skiff-and-ledger at dusk
+- `main.ts` — builds the submission dossier into `MAKEFUN_OUTPUT_DIR`
+
+## Running it
+
+Open `game/index.html` through any static file server, or build the dossier:
+
+```sh
+MAKEFUN_OUTPUT_DIR=/output node main.ts
+```
+
+Canvas 2D only. No dependencies, no network calls, no external assets —
+every house, wave, and face is drawn in code.
 
 Entered on make.fun https://make.fun/?ref=sichyo03&utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000

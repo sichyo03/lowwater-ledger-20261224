@@ -1,31 +1,46 @@
-// Route choice is the game: fast vs heavy vs safe, priced by the tide.
-LW.MODES = [
-  { id: "foot", label: "ON FOOT",  sub: "wading",    speedKmh: 5,  key: "1" },
-  { id: "cart", label: "SAIL-CART", sub: "wind-driven", speedKmh: 9, key: "2" },
-  { id: "skiff", label: "SKIFF",   sub: "channels",  speedKmh: 9,  key: "3" },
-];
-LW.planRoutes = function (world, fromIdx, toIdx, cargoKg) {
-  const direct = world.causeways.filter(c =>
-    (c.a === fromIdx && c.b === toIdx) || (c.a === toIdx && c.b === fromIdx));
-  const base = direct[0] || world.causeways[0];
-  const cross = (dist, kmh) => Math.max(2, Math.round(dist / (kmh * 1000 / 60)));
-  const flood = LW.Tide.floodsIn(base);
-  const wind = LW.Weather;
-  const cartKmh = 9 * wind.cartFactor();
-  const skiffKmh = 9 * wind.modeFactor("skiff");
-  return [
-    { tag: "FAST", mode: "cart", name: base.name, dist: base.dist,
-      floodsIn: flood, crossing: cross(base.dist, cartKmh),
-      note: "wind " + Math.round(wind.windKn) + " kn · cart x" + wind.cartFactor().toFixed(2),
-      verdict: flood > cross(base.dist, cartKmh) + 6 ? "COMFORTABLE" : "RACE THE FLOOD", good: true },
-    { tag: "SAFE", mode: "foot", name: "high causeway on foot",
-      dist: Math.round(base.dist * 1.59), floodsIn: flood + 9,
-      crossing: cross(base.dist * 1.59, 5),
-      note: "high sill · wading on foot",
-      verdict: "DROWNS MIDWAY", good: false },
-    { tag: "WET", mode: "skiff", name: "skiff the channel",
-      dist: base.dist, floodsIn: flood, crossing: cross(base.dist, skiffKmh),
-      note: "draft 50 cm · surge +" + Math.round((wind.surgeFactor() - 1) * 100) + "%",
-      verdict: "RACE THE FLOOD", good: false },
-  ];
-};
+import { neighbours, roadState } from "./causeway-network.js";
+import { cartSpeedMPerMin } from "./sail-cart.js";
+import { footSpeedMPerMin, skiffSpeedMPerMin, skiffDraftM } from "./skiff-draft.js";
+import { tideHeight } from "./tide-simulation.js";
+// Three honest ways across, priced in metres and minutes against the flood.
+// The planner never hides a drowning road behind a green tick: every option
+// carries its floods-in countdown and a plain-language verdict.
+export function planRoutes(world, fromId, toId, minute, windKnots, cargoKg) {
+  const direct = neighbours(world, fromId)
+    .map(({ road, to }) => ({ road, to }))
+    .sort((p, q) => p.road.lengthM - q.road.lengthM);
+  const options = [];
+  const target = world.villages[toId];
+  for (const { road, to } of direct.slice(0, 3)) {
+    const st = roadState(road, minute);
+    const onward = Math.hypot(world.villages[to].x - target.x, world.villages[to].y - target.y);
+    const metres = Math.round(road.lengthM + (to === toId ? 0 : onward * 0.9));
+    const cart = cartSpeedMPerMin(windKnots, Math.max(0, st.depth));
+    const foot = footSpeedMPerMin(Math.max(0, st.depth));
+    const speed = cart > 0 ? cart : foot;
+    const crossMin = Math.max(1, Math.round(metres / speed));
+    const margin = st.floodsIn - crossMin;
+    options.push({
+      via: world.villages[to].name, metres, crossMin,
+      floodsIn: st.floodsIn === Infinity ? 999 : st.floodsIn,
+      mode: cart > 0 ? "sail-cart" : "wade",
+      verdict: !st.passable ? "DROWNED — wait for ebb"
+        : margin >= 25 ? "SAFE — go now"
+        : margin >= 0 ? "TIGHT — no stops"
+        : "TOO LATE — take the skiff",
+      safe: st.passable && margin >= 0,
+    });
+  }
+  // The water way is always on the table, priced by draft.
+  const from = world.villages[fromId];
+  const channelM = Math.round(Math.hypot(from.x - target.x, from.y - target.y) * 1.35);
+  options.push({
+    via: "deep channel", metres: channelM,
+    crossMin: Math.round(channelM / skiffSpeedMPerMin(cargoKg, tideHeight(minute))),
+    floodsIn: 999, mode: `skiff · draft ${skiffDraftM(cargoKg).toFixed(2)}m`,
+    verdict: "SLOW BUT SURE", safe: true,
+  });
+  return options.slice(0, 3).concat(options[options.length - 1]).slice(0, 3).length === 3
+    ? options.slice(0, 2).concat(options[options.length - 1])
+    : options;
+}

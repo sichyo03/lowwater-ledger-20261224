@@ -1,23 +1,31 @@
-// One linked resource: the tide. Its height prices every road in the world.
-LW.Tide = {
-  height: -0.17,          // metres, -1.6 low water .. +1.6 high water
-  minutes: 56,            // clock inside the current tide
-  tideNo: 3, tidesTotal: 7,
-  ratePerMin: 0.045,      // flood rise once the turn comes
-  update(dtMin) {
-    this.minutes += dtMin;
-    const rate = LW.Weather ? LW.Weather.floodRate(this.ratePerMin) : this.ratePerMin;
-    this.height = LW.clamp(this.height + rate * dtMin, -1.6, 1.6);
-  },
-  // Minutes until a causeway sill drowns (negative = already under).
-  floodsIn(causeway) {
-    const rate = LW.Weather ? LW.Weather.floodRate(this.ratePerMin) : this.ratePerMin;
-    return Math.round((causeway.sill - this.height) / rate);
-  },
-  depthOn(causeway) { return Math.max(0, this.height - causeway.sill); },
-  label() {
-    if (this.height > 1.0) return "HIGH WATER";
-    if (this.height > 0.2) return "FLOOD RISING FAST";
-    return "FLOOD RISING";
-  },
-};
+// ONE linked resource: the tide. Its height decides which causeways exist,
+// how fast feet wade, whether the sail-cart rolls or bogs, how deep the
+// skiff may load, and which delivery windows are still honest promises.
+export const TIDE_PERIOD_MIN = 372; // one full rise-and-fall, in game minutes
+export function tideHeight(minute) {
+  const phase = (minute % TIDE_PERIOD_MIN) / TIDE_PERIOD_MIN;
+  return 1.45 + 1.35 * Math.sin(phase * Math.PI * 2 - Math.PI / 2); // 0.10 .. 2.80 m
+}
+export function tideRatePerMin(minute) {
+  return (tideHeight(minute + 1) - tideHeight(minute - 1)) / 2;
+}
+export function minutesUntilFlood(sill, minute) {
+  if (tideHeight(minute) >= sill) return 0;
+  for (let m = 1; m <= TIDE_PERIOD_MIN; m++) {
+    if (tideHeight(minute + m) >= sill) return m;
+  }
+  return Infinity;
+}
+export function minutesUntilDry(sill, minute) {
+  if (tideHeight(minute) < sill) return 0;
+  for (let m = 1; m <= TIDE_PERIOD_MIN; m++) {
+    if (tideHeight(minute + m) < sill) return m;
+  }
+  return Infinity;
+}
+export function tideLabel(minute) {
+  const r = tideRatePerMin(minute);
+  if (r > 0.004) return "FLOOD RISING";
+  if (r < -0.004) return "EBB FALLING";
+  return tideHeight(minute) > 1.45 ? "HIGH SLACK" : "LOW SLACK";
+}
